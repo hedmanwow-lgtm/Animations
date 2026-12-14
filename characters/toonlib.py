@@ -26,7 +26,23 @@ LOGO_PATH = os.path.join(REPO, "assets", "gs_logo.png")
 # --------------------------------------------------------------------------
 
 def reset_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    """Start from an empty scene.
+
+    In background mode we load factory settings. Inside a running Blender
+    (GUI) we only delete data, so add-ons and the UI stay as they are.
+    """
+    if bpy.app.background:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        return
+    for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.curves, bpy.data.materials,
+                 bpy.data.lights, bpy.data.cameras, bpy.data.images, bpy.data.worlds):
+        for block in list(coll):
+            coll.remove(block)
+    scene = bpy.context.scene
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+    for ob in list(scene.collection.objects):
+        scene.collection.objects.unlink(ob)
 
 
 def collection(name, parent=None):
@@ -354,12 +370,12 @@ def eye_material(name, iris, iris_dark):
     cr.interpolation = "EASE"
     stops = [
         (0.00, (0.01, 0.01, 0.01)),
-        (0.20, (0.01, 0.01, 0.01)),
-        (0.225, tuple(c * 0.6 for c in iris_dark)),
-        (0.30, iris),
-        (0.40, iris_dark),
-        (0.445, (0.08, 0.09, 0.1)),
-        (0.47, (0.93, 0.92, 0.9)),
+        (0.22, (0.01, 0.01, 0.01)),
+        (0.25, tuple(c * 0.6 for c in iris_dark)),
+        (0.34, iris),
+        (0.46, iris_dark),
+        (0.51, (0.08, 0.09, 0.1)),
+        (0.54, (0.93, 0.92, 0.9)),
         (1.00, (0.97, 0.96, 0.95)),
     ]
     cr.elements[0].position, cr.elements[0].color = stops[0][0], (*stops[0][1], 1)
@@ -427,6 +443,8 @@ class Character:
     def _materials(self):
         p = self.p
         self.m_skin = skin_material(p["name"] + "_Skin", p["skin"])
+        sk = p["skin"]
+        self.m_skin_warm = skin_material(p["name"] + "_SkinWarm", (min(1, sk[0] * 1.04), sk[1] * 0.86, sk[2] * 0.84))
         self.m_skin_dark = principled(p["name"] + "_SkinShadow", p["skin_shadow"], rough=0.5, sss=0.2)
         self.m_eye = eye_material(p["name"] + "_Eye", p["eye_iris"], p["eye_iris_dark"])
         self.m_brow = principled(p["name"] + "_Brow", p["brow_color"], rough=0.8, sheen=0.5)
@@ -478,36 +496,46 @@ class Character:
         c = d["head_c"]
         # profile: (z offset, rx, ry, cy) from chin to crown
         prof = [
-            (-0.215 * fl, 0.040, 0.040, -0.075),
-            (-0.205 * fl, 0.095, 0.085, -0.060),
-            (-0.180 * fl, 0.140, 0.122, -0.040),
-            (-0.140 * fl, 0.168, 0.150, -0.022),
-            (-0.090 * fl, 0.182, 0.168, -0.008),
-            (-0.030, 0.186, 0.178, 0.000),
-            (0.040, 0.190, 0.185, 0.004),
-            (0.110, 0.184, 0.182, 0.008),
-            (0.170, 0.162, 0.164, 0.010),
-            (0.215, 0.122, 0.128, 0.012),
-            (0.245, 0.068, 0.072, 0.012),
-            (0.258, 0.020, 0.020, 0.012),
+            # round, full lower face like the style reference
+            (-0.200 * fl, 0.050, 0.050, -0.070),
+            (-0.190 * fl, 0.112, 0.092, -0.060),
+            (-0.165 * fl, 0.158, 0.132, -0.040),
+            (-0.120 * fl, 0.188, 0.160, -0.020),
+            (-0.060, 0.200, 0.176, -0.005),
+            (0.000, 0.200, 0.182, 0.000),
+            (0.060, 0.195, 0.186, 0.004),
+            (0.120, 0.183, 0.183, 0.008),
+            (0.175, 0.158, 0.163, 0.010),
+            (0.215, 0.118, 0.125, 0.012),
+            (0.240, 0.068, 0.072, 0.012),
+            (0.252, 0.020, 0.020, 0.012),
         ]
         rings = [(c.z + z * hs, rx * hs, ry * hs, 0.0, cy * hs) for (z, rx, ry, cy) in prof]
         self.head = self.add(loft(p["name"] + "_Head", self.col_body, rings, segs=32, mat=self.m_skin))
         # ears
         es = p["ear_size"] * hs
         for side in (-1, 1):
-            ex = side * 0.180 * hs
+            ex = side * 0.190 * hs
             ear = ellipsoid(f"{p['name']}_Ear_{'L' if side > 0 else 'R'}", self.col_body,
-                            (ex + side * 0.035 * es, 0.01, c.z - 0.02 * hs),
-                            (0.018 * es, 0.050 * es, 0.072 * es), rot=(0, side * -12, side * 28),
-                            mat=self.m_skin)
+                            (ex + side * 0.030 * es, 0.015, c.z - 0.005 * hs),
+                            (0.020 * es, 0.056 * es, 0.080 * es), rot=(0, side * -10, side * 40),
+                            mat=self.m_skin_warm)
             self.add(ear)
+            # rim (helix) round the outer edge of the ear
+            rim = torus(f"{p['name']}_EarRim_{'L' if side > 0 else 'R'}", self.col_body,
+                        (0, 0, 0), 1.0, 0.18, mat=self.m_skin_warm)
+            r_ear = ear.rotation_euler.to_matrix().to_4x4()
+            m = (Matrix.Translation(ear.location + Vector((side * 0.004, 0, 0))) @ r_ear
+                 @ Matrix.Rotation(math.radians(90), 4, "Y")
+                 @ Matrix.Diagonal((0.074 * es, 0.050 * es, 0.06, 1.0)))
+            rim.matrix_world = m
+            self.add(rim)
             inner = ellipsoid(f"{p['name']}_EarInner_{'L' if side > 0 else 'R'}", self.col_body,
-                              (ex + side * 0.043 * es, 0.0, c.z - 0.02 * hs),
-                              (0.012 * es, 0.034 * es, 0.052 * es), rot=(0, side * -12, side * 28),
+                              (ex + side * 0.030 * es, 0.0, c.z - 0.010 * hs),
+                              (0.012 * es, 0.036 * es, 0.054 * es), rot=(0, side * -10, side * 40),
                               mat=self.m_skin_dark)
-            # push inner ear slightly towards the front of the ear
-            inner.location.y -= 0.010 * es
+            # push inner ear towards the front face of the ear
+            inner.location.y -= 0.012 * es
             self.add(inner)
         # neck
         self.add(tube(p["name"] + "_Neck", self.col_body,
@@ -528,11 +556,11 @@ class Character:
         bpy.context.view_layer.update()
 
         # eyes
-        er = 0.056 * hs
-        eye_z = c.z + 0.025 * hs
+        er = 0.064 * hs * p.get("eye_size", 1.0)
+        eye_z = c.z + 0.030 * hs
         for side in (-1, 1):
             tag = "L" if side > 0 else "R"
-            loc, nrm = self._on_face(side * 0.072 * hs, eye_z)
+            loc, nrm = self._on_face(side * 0.080 * hs, eye_z)
             center = loc + Vector((0, 1, 0)) * er * 0.55
             eye = ellipsoid(f"{p['name']}_Eye_{tag}", self.col_face, center, (er, er, er * 1.08),
                             rot=(0, 0, side * -6), mat=self.m_eye, sub=1)
@@ -552,16 +580,17 @@ class Character:
             set_mat(lid, self.m_skin)
             self.add(lid)
             # eyebrow
-            bx = side * 0.072 * hs
+            bx = side * 0.082 * hs
             pts = []
             for t, dz in ((-1.0, -0.004), (-0.3, 0.010), (0.4, 0.010), (1.0, -0.006)):
                 x = bx + side * t * 0.040 * hs
-                z = eye_z + 0.072 * hs + dz * hs
+                z = eye_z + 0.078 * hs + dz * hs
                 loc2, _ = self._on_face(x, z)
                 rr = 0.009 * hs * (1.0 - 0.35 * max(0, side * t * side if side > 0 else -t))
-                pts.append(((loc2.x, loc2.y - 0.002, loc2.z), 0.0085 * hs))
-            pts[0] = (pts[0][0], 0.0095 * hs)   # inner end a little thicker
-            pts[-1] = (pts[-1][0], 0.0055 * hs)
+                bt = p.get("brow_thickness", 1.0)
+                pts.append(((loc2.x, loc2.y - 0.002, loc2.z), 0.012 * hs * bt))
+            pts[0] = (pts[0][0], 0.0135 * hs * p.get("brow_thickness", 1.0))   # inner end thicker
+            pts[-1] = (pts[-1][0], 0.007 * hs * p.get("brow_thickness", 1.0))
             if side < 0:
                 pass
             brow = tube(f"{p['name']}_Brow_{tag}", self.col_face, pts if side > 0 else pts, mat=self.m_brow)
@@ -571,21 +600,25 @@ class Character:
 
         # nose (bulbous)
         ns = p["nose_size"] * hs
-        nloc, _ = self._on_face(0.0, c.z - 0.045 * hs)
+        nloc, _ = self._on_face(0.0, c.z - 0.050 * hs)
+        # bridge + big round tip, drooping slightly
+        self.add(capsule(p["name"] + "_NoseBridge", self.col_face,
+                         (0, nloc.y + 0.004, c.z + 0.02 * hs), (0, nloc.y - 0.022 * ns, nloc.z + 0.005),
+                         0.020 * ns, mat=self.m_skin))
         self.add(ellipsoid(p["name"] + "_Nose", self.col_face,
-                           (0, nloc.y - 0.018 * ns, nloc.z), (0.038 * ns, 0.040 * ns, 0.046 * ns),
-                           rot=(-10, 0, 0), mat=self.m_skin))
+                           (0, nloc.y - 0.026 * ns, nloc.z - 0.004 * ns), (0.044 * ns, 0.046 * ns, 0.050 * ns),
+                           rot=(-15, 0, 0), mat=self.m_skin_warm))
         for side in (-1, 1):
             self.add(ellipsoid(f"{p['name']}_Nostril_{side}", self.col_face,
-                               (side * 0.028 * ns, nloc.y - 0.006 * ns, nloc.z - 0.016 * ns),
-                               (0.020 * ns, 0.022 * ns, 0.020 * ns), mat=self.m_skin))
+                               (side * 0.032 * ns, nloc.y - 0.008 * ns, nloc.z - 0.020 * ns),
+                               (0.022 * ns, 0.024 * ns, 0.021 * ns), mat=self.m_skin_warm))
 
         # mouth: gentle smile
-        mz = c.z - 0.118 * hs * p["face_length"]
+        mz = c.z - 0.128 * hs * p["face_length"]
         pts = []
         for t in (-1.0, -0.5, 0.0, 0.5, 1.0):
-            x = t * 0.048 * hs
-            z = mz + 0.012 * hs * t * t
+            x = t * 0.050 * hs
+            z = mz + 0.016 * hs * t * t
             loc3, _ = self._on_face(x, z, inset=0.002)
             pts.append(((loc3.x, loc3.y, loc3.z), 0.0042 * hs * (1 - 0.35 * abs(t))))
         self.add(tube(p["name"] + "_Mouth", self.col_face, pts, mat=self.m_mouth))
@@ -645,7 +678,7 @@ class Character:
         self.add(ellipsoid(f"{p['name']}_Palm_{tag}", self.col_body, palm_c,
                            (0.022 * hs, 0.040 * hs, 0.046 * hs), rot=(0, side * 6, 0), mat=self.m_skin))
         # four fingers, slightly curled inwards
-        for i, fy in enumerate((-0.026, -0.009, 0.008, 0.024)):
+        for i, fy in enumerate((-0.021, -0.007, 0.007, 0.020)):
             ln = (0.044, 0.050, 0.047, 0.038)[i]
             base = palm_c + Vector((side * 0.002, fy, -0.034)) * hs
             tip = base + Vector((side * -0.012, -0.004, -ln)) * hs
@@ -887,7 +920,8 @@ def render_settings(res=(900, 1600), samples=64):
     scene.render.resolution_x, scene.render.resolution_y = res
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = False
-    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.exposure = -0.35
     for look in ("AgX - Punchy", "AgX - Medium High Contrast"):
         try:
             scene.view_settings.look = look

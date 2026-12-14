@@ -15,18 +15,21 @@ import toonlib as T  # noqa: E402
 
 JOHAN = dict(
     name="Johan",
-    height=0.95,          # normal height, a bit long in the legs
-    slim=0.82,            # slim and lanky
-    head_scale=1.2,
+    height=0.88,          # normal height, a bit long in the legs
+    slim=0.9,            # slim and lanky
+    head_scale=1.32,
     face_length=1.08,     # slightly longer face
-    skin=(0.78, 0.48, 0.38),
+    skin=(0.80, 0.47, 0.37),
     skin_shadow=(0.66, 0.36, 0.29),
     eye_iris=(0.48, 0.60, 0.68),      # blue-grey
     eye_iris_dark=(0.22, 0.32, 0.40),
-    brow_color=(0.55, 0.42, 0.32),    # light brows
+    brow_color=(0.30, 0.20, 0.13),    # light brows
     hair=None,                         # bald
-    nose_size=1.0,
-    ear_size=1.2,
+    nose_size=1.15,
+    ear_size=1.3,
+    hand_size=1.5,
+    shoe_size=1.35,
+    brow_thickness=1.35,
     outfit="hoodie",
     pants=(0.10, 0.13, 0.20),
     shoes=(0.16, 0.16, 0.18),
@@ -60,7 +63,8 @@ def main(argv):
     for im in bpy.data.images:
         if im.filepath:
             im.pack()
-    bpy.ops.wm.save_as_mainfile(filepath=out_blend, relative_remap=True)
+    if "--no-save" not in args:
+        bpy.ops.wm.save_as_mainfile(filepath=out_blend, relative_remap=True)
     print("saved", out_blend)
 
     if "--render" in args:

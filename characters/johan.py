@@ -15,24 +15,22 @@ import toonlib as T  # noqa: E402
 
 JOHAN = dict(
     name="Johan",
-    height=0.88,          # normal height, a bit long in the legs
-    slim=0.9,            # slim and lanky
-    head_scale=1.32,
-    face_length=1.08,     # slightly longer face
+    height=1.04,          # normal height, a bit long in the legs
+    slim=0.85,            # slim and lanky
+    head_scale=1.3,
+    face_length=1.05,     # slightly longer face
     skin=(0.80, 0.47, 0.37),
-    skin_shadow=(0.66, 0.36, 0.29),
-    eye_iris=(0.48, 0.60, 0.68),      # blue-grey
-    eye_iris_dark=(0.22, 0.32, 0.40),
-    brow_color=(0.30, 0.20, 0.13),    # light brows
+    eye_iris=(0.42, 0.56, 0.66),      # blue-grey
+    eye_iris_dark=(0.18, 0.28, 0.36),
+    brow_color=(0.30, 0.20, 0.13),    # light brown brows
+    brow_thickness=1.0,
+    eye_size=1.08,
     hair=None,                         # bald
-    nose_size=1.15,
-    ear_size=1.3,
-    hand_size=1.5,
-    shoe_size=1.35,
-    brow_thickness=1.35,
+    nose_size=1.0,
+    ear_size=1.25,
+    hand_size=1.3,
     outfit="hoodie",
-    pants=(0.10, 0.13, 0.20),
-    shoes=(0.16, 0.16, 0.18),
+    pants=(0.10, 0.13, 0.20),         # dark jeans
 )
 
 
@@ -49,9 +47,9 @@ def main(argv):
     d = ch.dims()
 
     head_z = d["head_c"].z
-    full = T.camera("Cam_Full", (0, -5.2, 1.15), (0, 0, 1.02), lens=60, col=stage)
-    three = T.camera("Cam_ThreeQuarter", (-3.0, -4.2, 1.2), (0, 0, 1.02), lens=60, col=stage)
-    face = T.camera("Cam_Face", (-0.45, -1.9, head_z + 0.02), (0, 0, head_z - 0.06), lens=70, col=stage)
+    full = T.camera("Cam_Full", (0, -4.8, 1.0), (0, 0, 0.92), lens=60, col=stage)
+    three = T.camera("Cam_ThreeQuarter", (-2.7, -4.0, 1.05), (0, 0, 0.92), lens=60, col=stage)
+    face = T.camera("Cam_Face", (-0.50, -2.1, head_z + 0.02), (0, 0, head_z - 0.07), lens=70, col=stage)
     bpy.context.scene.camera = full
 
     T.render_settings(samples=24 if fast else 96)
